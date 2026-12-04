@@ -1676,3 +1676,6 @@ effective_utc,path,actual_flow_mw
 2026-12-04T20:49:00Z,British Columbia,74
 2026-12-04T20:49:00Z,Montana,6
 2026-12-04T20:49:00Z,Saskatchewan,0
+2026-12-04T20:59:00Z,British Columbia,78
+2026-12-04T20:59:00Z,Montana,-3
+2026-12-04T20:59:00Z,Saskatchewan,0
