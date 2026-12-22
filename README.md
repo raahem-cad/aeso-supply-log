@@ -69,7 +69,7 @@ what the free Actions allowance cannot cover, which is why `poll.sh` is bash.
 
 | column | notes |
 |---|---|
-| `begin_datetime_utc` | hour beginning, UTC. Parsed from the files' `Date (MST)` |
+| `begin_datetime_utc` | hour beginning, UTC. Parsed from the files' `Date (MST)` column, or `Date (MDT)` from 2026-10 on |
 | `fuel_type` | `GAS`, `WIND`, `SOLAR`, `HYDRO`, `OTHER`, `ENERGY STORAGE`, and `COAL`/`DUAL FUEL` before 2024 |
 | `sub_fuel_type` | normalised to the API's spelling (see below) |
 | `net_generation_mw` | sum of asset `Volume` |

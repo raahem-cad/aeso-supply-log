@@ -30,11 +30,12 @@ for (z in zips) {
     # one calendar month, but the UTC stamps at each end spill into the
     # neighbouring month, so filtering on the stamp is what keeps a partition
     # from carrying seven stray hours of its neighbour.
-    filter(format(with_tz(begin_datetime_utc, TZ_MPT), "%Y-%m") == month)
+    filter(format(with_tz(begin_datetime_utc, partition_tz(month)), "%Y-%m") == month)
 
   if (!nrow(d)) stop("archive ", basename(z), " held no rows for ", month)
 
-  # A full month is 24 hours x days, or 23/25 on a DST changeover day.
+  # A full month is 24 hours x days, or 23/25 on a DST changeover day (history
+  # only: Alberta stopped changing clocks on 2026-11-01).
   hrs <- n_distinct(d$begin_datetime_utc)
   days <- as.integer(format(seq(as.Date(paste0(month, "-01")), by = "month",
                                 length.out = 2)[2] - 1, "%d"))
