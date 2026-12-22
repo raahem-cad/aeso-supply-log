@@ -22,8 +22,20 @@ library(lubridate)
 # collide under any distinct()/join keyed on local time, and on the March
 # spring-forward day 02:00 does not exist at all. So MST is the column we read
 # and UTC is what we store; local time is derived for display only.
-TZ_MST <- "Etc/GMT+7"   # POSIX sign convention: "GMT+7" means UTC-7
+#
+# From the 2026-10 file on, AESO publishes that column as "Date (MDT)" instead:
+# Alberta stopped changing clocks and stays on UTC-6 ("Alberta Time", ABT). It is
+# a different offset, not just a new name, so each header carries its own zone.
+# Reading an MDT stamp as MST would shift every hour by one and still look fine.
+STAMP_ZONES <- c("Date (MST)" = "Etc/GMT+7",   # POSIX sign: "GMT+7" means UTC-7
+                 "Date (MDT)" = "Etc/GMT+6")
 TZ_MPT <- "America/Edmonton"
+
+# Zone whose calendar month a partition covers. Fixed UTC-6 once Alberta stopped
+# changing clocks, rather than America/Edmonton: an R image whose tz database
+# predates the change still falls back to UTC-7 in winter, and would drop the
+# first hour of every winter month.
+partition_tz <- function(month) if (month >= "2026-11") "Etc/GMT+6" else TZ_MPT
 
 # The published files and the live CSD API describe the same sub-types with
 # different strings, so one side has to be normalised or the two cannot be
@@ -53,25 +65,34 @@ normalize_sub_fuel <- function(x) gsub("_", " ", toupper(x), fixed = TRUE)
 # Only 5 of the 12 columns are read: the asset name/grouping/region columns are
 # what make these files 20 MB, and nothing downstream uses them.
 read_csd_month <- function(path) {
+  header    <- names(readr::read_csv(path, n_max = 0, show_col_types = FALSE, progress = FALSE))
+  stamp_col <- intersect(names(STAMP_ZONES), header)
+  if (length(stamp_col) != 1) {
+    stop(basename(path), ": expected exactly one of ", paste(names(STAMP_ZONES), collapse = " / "),
+         ", found columns: ", paste(header, collapse = ", "))
+  }
+
   raw <- readr::read_csv(
     path,
-    col_select = c(`Date (MST)`, `Fuel Type`, `Sub Fuel Type`, Volume,
+    col_select = c(stamp = dplyr::all_of(stamp_col), `Fuel Type`, `Sub Fuel Type`, Volume,
                    `Maximum Capability`),
-    col_types  = readr::cols_only(
-      `Date (MST)`         = readr::col_datetime("%Y-%m-%d %H:%M:%S"),
+    # stamp_col is left to a named list because its name varies by file.
+    col_types  = do.call(readr::cols_only, c(
+      setNames(list(readr::col_datetime("%Y-%m-%d %H:%M:%S")), stamp_col), list(
       `Fuel Type`          = readr::col_character(),
       `Sub Fuel Type`      = readr::col_character(),
       Volume               = readr::col_double(),
       `Maximum Capability` = readr::col_double()
-    ),
+    ))),
     progress = FALSE
   )
 
   raw |>
     mutate(
       # read_csv labels the parsed stamp UTC while preserving the wall-clock
-      # digits; force_tz relabels those digits as MST, with_tz then converts.
-      begin_datetime_utc = with_tz(force_tz(`Date (MST)`, TZ_MST), "UTC"),
+      # digits; force_tz relabels those digits with the column's own fixed
+      # offset, with_tz then converts.
+      begin_datetime_utc = with_tz(force_tz(stamp, STAMP_ZONES[[stamp_col]]), "UTC"),
       fuel_type          = `Fuel Type`,
       sub_fuel_type      = normalize_sub_fuel(`Sub Fuel Type`)
     ) |>
